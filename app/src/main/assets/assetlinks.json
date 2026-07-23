@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "Com.NE.Lottery",
+      "sha256_cert_fingerprints": [
+        "8D:5A:4E:F8:75:35:C4:71:65:C0:8E:CF:35:9B:ED:05:94:0F:3F:C8:8E:10:8C:08:1D:E7:54:82:E2:60:BE:BB"
+      ]
+    }
+  }
+]

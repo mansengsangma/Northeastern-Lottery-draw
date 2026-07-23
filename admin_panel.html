@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grand Rose Lottery - Admin Dashboard</title>
+    <!-- Tailwind CSS for modern responsive styles -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts & Material Symbols -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+    <!-- Firebase Compat SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #0f172a; /* Slate 900 */
+            color: #f1f5f9; /* Slate 100 */
+        }
+        .jetbrains {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #cbd5e1;
+        }
+        /* Glassmorphism utility */
+        .glass {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Top Navigation Header -->
+    <header class="glass sticky top-0 z-30 border-b border-slate-800 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <span class="material-symbols-outlined text-rose-500 text-3xl font-bold">social_leaderboard</span>
+            <div>
+                <h1 class="text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
+                    GRAND ROSE LOTTERY <span class="text-xs bg-rose-500/20 text-rose-400 px-2 py-0.5 rounded border border-rose-500/30">Admin Core</span>
+                </h1>
+                <p class="text-xs text-slate-400">Desktop & Laptop Management Console</p>
+            </div>
+        </div>
+
+        <!-- Connection and Firebase setup UI -->
+        <div class="flex flex-wrap items-center gap-4">
+            <!-- Firebase URL Inputs -->
+            <div class="flex items-center gap-2">
+                <input type="text" id="db-url" placeholder="Firebase DB URL (https://...)" class="bg-slate-950/80 border border-slate-700 text-slate-200 text-xs rounded-lg focus:ring-rose-500 focus:border-rose-500 p-2 w-64 h-9 font-mono" />
+                <button onclick="saveAndConnect()" class="bg-rose-600 hover:bg-rose-500 text-white font-medium text-xs px-3 py-2 rounded-lg transition duration-200 flex items-center gap-1">
+                    <span class="material-symbols-outlined text-sm">sync</span> Connect
+                </button>
+            </div>
+
+            <!-- Optional Firebase Auth Section -->
+            <div class="border-l border-slate-800 pl-4 flex items-center gap-2">
+                <input type="email" id="auth-email" placeholder="Admin Email (Optional)" class="bg-slate-950/80 border border-slate-700 text-slate-200 text-xs rounded-lg focus:ring-rose-500 focus:border-rose-500 p-2 w-44 h-9" />
+                <input type="password" id="auth-password" placeholder="Password" class="bg-slate-950/80 border border-slate-700 text-slate-200 text-xs rounded-lg focus:ring-rose-500 focus:border-rose-500 p-2 w-36 h-9" />
+                <button onclick="authenticateAdmin()" id="btn-auth" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs px-3 py-2 rounded-lg transition duration-200 flex items-center gap-1">
+                    <span class="material-symbols-outlined text-sm">login</span> Sign In
+                </button>
+            </div>
+
+            <!-- Connection Status Badge -->
+            <div class="flex items-center gap-2 ml-2">
+                <span id="status-dot" class="h-3 w-3 rounded-full bg-amber-500 animate-pulse"></span>
+                <span id="status-text" class="text-xs font-semibold text-amber-400 font-mono">Unconfigured</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Body -->
+    <div class="flex-1 flex flex-col md:flex-row">
+        <!-- Sidebar Navigation -->
+        <aside class="w-full md:w-64 glass border-r border-slate-800 p-4 flex flex-col justify-between gap-4 shrink-0">
+            <nav class="space-y-1" id="sidebar-nav">
+                <button onclick="switchTab('overview')" class="tab-btn active w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl text-white bg-rose-600/10 border-l-4 border-rose-500 transition duration-150">
+                    <span class="material-symbols-outlined text-rose-400">dashboard</span> Overview
+                </button>
+                <button onclick="switchTab('deposits')" class="tab-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition duration-150">
+                    <span class="material-symbols-outlined">payments</span> Deposits
+                    <span id="badge-deposits" class="ml-auto bg-amber-500/20 text-amber-400 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-500/30 hidden">0</span>
+                </button>
+                <button onclick="switchTab('withdrawals')" class="tab-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition duration-150">
+                    <span class="material-symbols-outlined">currency_exchange</span> Withdrawals
+                    <span id="badge-withdrawals" class="ml-auto bg-amber-500/20 text-amber-400 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-500/30 hidden">0</span>
+                </button>
+                <button onclick="switchTab('draw-control')" class="tab-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition duration-150">
+                    <span class="material-symbols-outlined">alarm</span> Draw Control
+                </button>
+                <button onclick="switchTab('users')" class="tab-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition duration-150">
+                    <span class="material-symbols-outlined">group</span> User Accounts
+                </button>
+                <button onclick="switchTab('chat')" class="tab-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition duration-150">
+                    <span class="material-symbols-outlined">support_agent</span> Support Chat
+                    <span id="badge-chat" class="ml-auto bg-rose-500/20 text-rose-400 text-[10px] font-bold px-2 py-0.5 rounded-full border border-rose-500/30 hidden">NEW</span>
+                </button>
+                <button onclick="switchTab('notifications')" class="tab-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition duration-150">
+                    <span class="material-symbols-outlined">campaign</span> Announcements
+                </button>
+            </nav>
+
+            <div class="p-3 bg-slate-900/50 rounded-xl border border-slate-800">
+                <div class="text-xs font-bold text-slate-400 mb-1">REALTIME LINK</div>
+                <div class="text-[10px] text-slate-500 leading-relaxed font-mono break-all" id="current-db-display">No database connected</div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace Area -->
+        <main class="flex-1 p-6 overflow-y-auto space-y-6">
+
+            <!-- TAB: OVERVIEW -->
+            <section id="tab-overview" class="tab-content space-y-6">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <!-- Stat Card 1 -->
+                    <div class="glass p-5 rounded-2xl flex items-center justify-between">
+                        <div>
+                            <p class="text-xs text-slate-400 font-bold tracking-wider uppercase">Platform Users</p>
+                            <h3 class="text-3xl font-extrabold text-white mt-1" id="stat-users">0</h3>
+                        </div>
+                        <div class="p-3 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                            <span class="material-symbols-outlined">group</span>
+                        </div>
+                    </div>
+                    <!-- Stat Card 2 -->
+                    <div class="glass p-5 rounded-2xl flex items-center justify-between">
+                        <div>
+                            <p class="text-xs text-slate-400 font-bold tracking-wider uppercase">Total User Credits</p>
+                            <h3 class="text-3xl font-extrabold text-white mt-1 jetbrains" id="stat-credits">0</h3>
+                        </div>
+                        <div class="p-3 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                            <span class="material-symbols-outlined">payments</span>
+                        </div>
+                    </div>
+                    <!-- Stat Card 3 -->
+                    <div class="glass p-5 rounded-2xl flex items-center justify-between">
+                        <div>
+                            <p class="text-xs text-slate-400 font-bold tracking-wider uppercase">Pending Deposits</p>
+                            <h3 class="text-3xl font-extrabold text-amber-400 mt-1" id="stat-pending-deposits">0</h3>
+                        </div>
+                        <div class="p-3 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                            <span class="material-symbols-outlined">account_balance_wallet</span>
+                        </div>
+                    </div>
+                    <!-- Stat Card 4 -->
+                    <div class="glass p-5 rounded-2xl flex items-center justify-between">
+                        <div>
+                            <p class="text-xs text-slate-400 font-bold tracking-wider uppercase">Pending Withdrawals</p>
+                            <h3 class="text-3xl font-extrabold text-rose-400 mt-1" id="stat-pending-withdrawals">0</h3>
+                        </div>
+                        <div class="p-3 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                            <span class="material-symbols-outlined">outbox</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Panels Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Left: Current Draw Status -->
+                    <div class="glass p-6 rounded-2xl space-y-4 col-span-2">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                            <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                                <span class="material-symbols-outlined text-rose-400">alarm</span> Active Lottery Status
+                            </h3>
+                            <span id="active-draw-badge" class="px-3 py-1 rounded-full text-xs font-bold border">Checking...</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="p-4 bg-slate-900/50 rounded-xl border border-slate-800/80">
+                                <span class="text-xs text-slate-400 block mb-1">Target Countdown Time</span>
+                                <span class="text-xl font-extrabold text-white font-mono" id="overview-draw-time">00:00:00</span>
+                            </div>
+                            <div class="p-4 bg-slate-900/50 rounded-xl border border-slate-800/80">
+                                <span class="text-xs text-slate-400 block mb-1">Last Declared Winner</span>
+                                <span class="text-xl font-extrabold text-rose-400 font-mono" id="overview-last-winning">None</span>
+                            </div>
+                        </div>
+                        <!-- Quick Trigger -->
+                        <div class="pt-2 flex gap-3">
+                            <button onclick="switchTab('draw-control')" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm px-4 py-2.5 rounded-xl transition duration-200 flex items-center justify-center gap-2 shadow-lg shadow-rose-900/20">
+                                <span class="material-symbols-outlined text-sm">casino</span> Go to Draw Operations Desk
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Right: Quick Activity Info -->
+                    <div class="glass p-6 rounded-2xl space-y-4">
+                        <h3 class="text-lg font-bold text-white flex items-center gap-2 border-b border-slate-800 pb-3">
+                            <span class="material-symbols-outlined text-emerald-400">shield</span> System Actions
+                        </h3>
+                        <div class="space-y-3">
+                            <div class="flex items-start gap-3 p-3 bg-emerald-500/5 rounded-xl border border-emerald-500/10">
+                                <span class="material-symbols-outlined text-emerald-400 mt-0.5">check_circle</span>
+                                <div>
+                                    <h4 class="text-xs font-bold text-emerald-400">Real-time Synchronization Active</h4>
+                                    <p class="text-[10px] text-slate-400 mt-0.5">All actions trigger instantly on connected user devices.</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start gap-3 p-3 bg-rose-500/5 rounded-xl border border-rose-500/10">
+                                <span class="material-symbols-outlined text-rose-400 mt-0.5">warning</span>
+                                <div>
+                                    <h4 class="text-xs font-bold text-rose-400">Financial Security Warning</h4>
+                                    <p class="text-[10px] text-slate-400 mt-0.5">Verify bank details manually before approving real withdrawal payouts.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: DEPOSITS -->
+            <section id="tab-deposits" class="tab-content hidden space-y-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-2xl font-black text-white flex items-center gap-2">
+                            <span class="material-symbols-outlined text-amber-400 text-3xl">payments</span> Deposit Requests
+                        </h2>
+                        <p class="text-sm text-slate-400">Approve users' payments to add balance to their accounts instantly.</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="filterDeposits('pending')" id="btn-dep-pending" class="px-4 py-2 text-xs font-bold rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30">Pending Only</button>
+                        <button onclick="filterDeposits('all')" id="btn-dep-all" class="px-4 py-2 text-xs font-bold rounded-lg bg-slate-800 text-slate-300 border border-slate-700">Show All</button>
+                    </div>
+                </div>
+
+                <div class="glass rounded-2xl overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-800 bg-slate-900/40 text-slate-400 text-xs uppercase tracking-wider font-semibold">
+                                    <th class="p-4">Request ID</th>
+                                    <th class="p-4">User Details</th>
+                                    <th class="p-4">Phone Number</th>
+                                    <th class="p-4">Amount Requested</th>
+                                    <th class="p-4">Status</th>
+                                    <th class="p-4 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-deposits" class="text-sm divide-y divide-slate-800/60 text-slate-300">
+                                <!-- Dynamic Rows -->
+                                <tr>
+                                    <td colspan="6" class="p-8 text-center text-slate-500">No database connected. Enter your Database URL above.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: WITHDRAWALS -->
+            <section id="tab-withdrawals" class="tab-content hidden space-y-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-2xl font-black text-white flex items-center gap-2">
+                            <span class="material-symbols-outlined text-rose-500 text-3xl">currency_exchange</span> Withdrawal Requests
+                        </h2>
+                        <p class="text-sm text-slate-400">Review withdrawals. Approving marks success; rejecting refunds credits to user balance.</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="filterWithdrawals('pending')" id="btn-with-pending" class="px-4 py-2 text-xs font-bold rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30">Pending Only</button>
+                        <button onclick="filterWithdrawals('all')" id="btn-with-all" class="px-4 py-2 text-xs font-bold rounded-lg bg-slate-800 text-slate-300 border border-slate-700">Show All</button>
+                    </div>
+                </div>
+
+                <div class="glass rounded-2xl overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-800 bg-slate-900/40 text-slate-400 text-xs uppercase tracking-wider font-semibold">
+                                    <th class="p-4">Request ID</th>
+                                    <th class="p-4">User Details</th>
+                                    <th class="p-4">Phone Number</th>
+                                    <th class="p-4">Amount</th>
+                                    <th class="p-4">Status</th>
+                                    <th class="p-4 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-withdrawals" class="text-sm divide-y divide-slate-800/60 text-slate-300">
+                                <!-- Dynamic Rows -->
+                                <tr>
+                                    <td colspan="6" class="p-8 text-center text-slate-500">No database connected.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: DRAW CONTROL -->
+            <section id="tab-draw-control" class="tab-content hidden space-y-6">
+                <div>
+                    <h2 class="text-2xl font-black text-white flex items-center gap-2">
+                        <span class="material-symbols-outlined text-rose-500 text-3xl">casino</span> Draw Operations Desk
+                    </h2>
+                    <p class="text-sm text-slate-400">Operate draw timers, turn draws on/off, and declare official lottery draw outcomes.</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Panel 1: Configure Current Timer Settings -->
+                    <div class="glass p-6 rounded-2xl space-y-4">
+                        <h3 class="text-lg font-bold text-white border-b border-slate-800 pb-3 flex items-center gap-2">
+                            <span class="material-symbols-outlined text-rose-400">schedule</span> Target Countdown Config
+                        </h3>
+                        
+                        <div class="space-y-4">
+                            <!-- Toggle switch -->
+                            <div class="flex items-center justify-between p-3 bg-slate-900/30 rounded-xl border border-slate-800">
+                                <div>
+                                    <label class="text-sm font-bold text-white block">Active Draw Status</label>
+                                    <span class="text-xs text-slate-400">If active, clients run countdown towards target time.</span>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="draw-active-checkbox" class="sr-only peer">
+                                    <div class="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-400 after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:bg-rose-500 peer-checked:bg-rose-900/40 border border-slate-700"></div>
+                                </label>
+                            </div>
+
+                            <!-- Target Time Inputs -->
+                            <div class="grid grid-cols-3 gap-3">
+                                <div>
+                                    <label class="text-xs font-bold text-slate-400 block mb-1">Hour (0-23)</label>
+                                    <input type="number" id="target-hh" min="0" max="23" class="bg-slate-950 border border-slate-700 text-white rounded-lg focus:ring-rose-500 focus:border-rose-500 p-2.5 w-full text-center font-mono text-lg" />
+                                </div>
+                                <div>
+                                    <label class="text-xs font-bold text-slate-400 block mb-1">Minute (0-59)</label>
+                                    <input type="number" id="target-mm" min="0" max="59" class="bg-slate-950 border border-slate-700 text-white rounded-lg focus:ring-rose-500 focus:border-rose-500 p-2.5 w-full text-center font-mono text-lg" />
+                                </div>
+                                <div>
+                                    <label class="text-xs font-bold text-slate-400 block mb-1">Second (0-59)</label>
+                                    <input type="number" id="target-ss" min="0" max="59" class="bg-slate-950 border border-slate-700 text-white rounded-lg focus:ring-rose-500 focus:border-rose-500 p-2.5 w-full text-center font-mono text-lg" />
+                                </div>
+                            </div>
+
+                            <!-- Save Settings Button -->
+                            <button onclick="saveDrawSettings()" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-sm px-4 py-2.5 rounded-xl transition duration-150 flex items-center justify-center gap-2">
+                                <span class="material-symbols-outlined text-sm">save</span> Update Target Timer Settings
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Panel 2: Declare New Winning Number -->
+                    <div class="glass p-6 rounded-2xl space-y-4">
+                        <h3 class="text-lg font-bold text-white border-b border-slate-800 pb-3 flex items-center gap-2">
+                            <span class="material-symbols-outlined text-emerald-400">workspace_premium</span> Declare Winner & Run Draw
+                        </h3>
+                        
+                        <div class="space-y-4">
+                            <div class="p-3 bg-rose-500/5 rounded-xl border border-rose-500/10 text-rose-200 text-xs leading-relaxed">
+                                <span class="font-bold text-rose-400 block mb-1">How it works:</span>
+                                Declaring a draw will create a official global result node in Firebase. Connected client devices immediately receive this result, cross-reference their active tickets, declare payouts, and automatically update their credit balances locally (and sync it back).
+                            </div>
+
+                            <div class="flex gap-4">
+                                <div class="flex-1">
+                                    <label class="text-xs font-bold text-slate-400 block mb-1">Official Winning Number (0-999)</label>
+                                    <input type="number" id="winning-num-input" min="0" max="999" placeholder="E.g. 542" class="bg-slate-950 border border-slate-700 text-white rounded-lg focus:ring-rose-500 focus:border-rose-500 p-2.5 w-full text-center font-mono text-lg font-bold" />
+                                </div>
+                            </div>
+
+                            <!-- Declare Button -->
+                            <button onclick="declareWinningNumber()" class="w-full bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm px-4 py-3 rounded-xl transition duration-150 flex items-center justify-center gap-2 shadow-lg shadow-rose-900/20">
+                                <span class="material-symbols-outlined">star</span> Declare Payout & Complete Draw
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- History of Draw Results -->
+                <div class="glass p-6 rounded-2xl space-y-4">
+                    <h3 class="text-lg font-bold text-white flex items-center gap-2 border-b border-slate-800 pb-3">
+                        <span class="material-symbols-outlined text-slate-400">history</span> Historic Draw Logs
+                    </h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead>
+                                <tr class="text-slate-400 text-xs uppercase tracking-wider font-semibold border-b border-slate-800 pb-2">
+                                    <th class="p-3">Draw ID</th>
+                                    <th class="p-3">Timestamp</th>
+                                    <th class="p-3">Winning Number</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-draw-results" class="text-sm divide-y divide-slate-800/40 text-slate-300">
+                                <tr>
+                                    <td colspan="3" class="p-4 text-center text-slate-500">No draws synced yet.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: USERS -->
+            <section id="tab-users" class="tab-content hidden space-y-6">
+                <div>
+                    <h2 class="text-2xl font-black text-white flex items-center gap-2">
+                        <span class="material-symbols-outlined text-rose-500 text-3xl">group</span> User Directory & Balance Control
+                    </h2>
+                    <p class="text-sm text-slate-400">View user profiles, phone numbers, bank details, and edit credits directly.</p>
+                </div>
+
+                <div class="glass rounded-2xl overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-800 bg-slate-900/40 text-slate-400 text-xs uppercase tracking-wider font-semibold">
+                                    <th class="p-4">User ID</th>
+                                    <th class="p-4">Name</th>
+                                    <th class="p-4">Phone</th>
+                                    <th class="p-4">Balance Credits</th>
+                                    <th class="p-4">Bank Details</th>
+                                    <th class="p-4 text-right">Balance Adjuster</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-users" class="text-sm divide-y divide-slate-800/60 text-slate-300">
+                                <tr>
+                                    <td colspan="6" class="p-8 text-center text-slate-500">No database connected.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: SUPPORT CHAT -->
+            <section id="tab-chat" class="tab-content hidden space-y-6">
+                <div>
+                    <h2 class="text-2xl font-black text-white flex items-center gap-2">
+                        <span class="material-symbols-outlined text-rose-500 text-3xl">support_agent</span> Live Support Desk
+                    </h2>
+                    <p class="text-sm text-slate-400">Respond to customer chats instantly. Type your reply below and sync it back to the customer's phone.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 h-[550px]">
+                    <!-- Left: Users list -->
+                    <div class="glass rounded-2xl flex flex-col overflow-hidden border border-slate-800">
+                        <div class="bg-slate-900/55 p-4 border-b border-slate-800 font-bold text-sm text-white">Active Conversations</div>
+                        <div class="flex-1 overflow-y-auto divide-y divide-slate-800/60" id="chat-users-list">
+                            <div class="p-4 text-center text-slate-500 text-xs">No active support conversations.</div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Chat Window -->
+                    <div class="glass rounded-2xl md:col-span-2 flex flex-col overflow-hidden border border-slate-800" id="chat-window">
+                        <!-- Chat header -->
+                        <div class="bg-slate-900/55 p-4 border-b border-slate-800 flex items-center gap-3">
+                            <div class="h-8 w-8 rounded-full bg-rose-600/20 text-rose-400 flex items-center justify-center font-bold" id="chat-header-avatar">?</div>
+                            <div>
+                                <h3 class="text-sm font-bold text-white" id="chat-header-name">Select a conversation</h3>
+                                <p class="text-[10px] text-slate-400" id="chat-header-phone">Click a user on the left to start replying</p>
+                            </div>
+                        </div>
+
+                        <!-- Chat Bubbles Area -->
+                        <div class="flex-1 p-4 overflow-y-auto space-y-4 flex flex-col bg-slate-950/20" id="chat-messages-area">
+                            <div class="m-auto text-center text-slate-500 max-w-xs space-y-2">
+                                <span class="material-symbols-outlined text-slate-600 text-5xl">forum</span>
+                                <p class="text-xs">Select a user on the left to read their chat history and send responses.</p>
+                            </div>
+                        </div>
+
+                        <!-- Chat Input bar -->
+                        <div class="p-3 border-t border-slate-800 bg-slate-900/35 flex gap-2">
+                            <input type="text" id="chat-input-text" placeholder="Type a message to reply..." disabled class="flex-1 bg-slate-950/80 border border-slate-700 text-white rounded-xl focus:ring-rose-500 focus:border-rose-500 p-2.5 text-sm" />
+                            <button onclick="sendChatMessage()" id="btn-chat-send" disabled class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-4 py-2.5 rounded-xl transition duration-150 flex items-center justify-center">
+                                <span class="material-symbols-outlined text-sm">send</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: ANNOUNCEMENTS -->
+            <section id="tab-notifications" class="tab-content hidden space-y-6">
+                <div>
+                    <h2 class="text-2xl font-black text-white flex items-center gap-2">
+                        <span class="material-symbols-outlined text-rose-500 text-3xl">campaign</span> App Announcements Creator
+                    </h2>
+                    <p class="text-sm text-slate-400">Broadcast notifications to the home screen of all logged-in user apps.</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Left: Notification Form -->
+                    <div class="glass p-6 rounded-2xl space-y-4 h-fit">
+                        <h3 class="text-lg font-bold text-white border-b border-slate-800 pb-3 flex items-center gap-2">
+                            <span class="material-symbols-outlined text-rose-400">add_alert</span> Broadcast New Message
+                        </h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="text-xs font-bold text-slate-400 block mb-1">Notification Title</label>
+                                <input type="text" id="notif-title" placeholder="E.g. Server Maintenance or Jackpot Alert!" class="bg-slate-950 border border-slate-700 text-white rounded-lg focus:ring-rose-500 focus:border-rose-500 p-2.5 w-full text-sm" />
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-slate-400 block mb-1">Message Body</label>
+                                <textarea id="notif-message" rows="4" placeholder="Type details of your announcement here..." class="bg-slate-950 border border-slate-700 text-white rounded-lg focus:ring-rose-500 focus:border-rose-500 p-2.5 w-full text-sm"></textarea>
+                            </div>
+                            <button onclick="createNotification()" class="w-full bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm px-4 py-2.5 rounded-xl transition duration-150 flex items-center justify-center gap-2">
+                                <span class="material-symbols-outlined text-sm">publish</span> Send Broadcast
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Right: Notifications List -->
+                    <div class="glass p-6 rounded-2xl space-y-4 lg:col-span-2">
+                        <h3 class="text-lg font-bold text-white border-b border-slate-800 pb-3 flex items-center gap-2">
+                            <span class="material-symbols-outlined text-slate-400">list</span> Live Broadcast Board
+                        </h3>
+                        <div class="space-y-4 max-h-[480px] overflow-y-auto pr-2" id="list-notifications">
+                            <div class="text-center text-slate-500 py-8 text-xs">No database connected.</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Notification Toasts -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 space-y-2"></div>
+
+    <!-- MAIN DASHBOARD SCRIPT -->
+    <script>
+        // State variables
+        let app = null;
+        let db = null;
+        let connectedRef = null;
+
+        let rawUsers = {};
+        let rawDeposits = [];
+        let rawWithdrawals = [];
+        let rawDrawResults = [];
+        let rawNotifications = [];
+        let rawSupportMessages = [];
+        let drawSettings = { targetTimeHH: 0, targetTimeMM: 0, targetTimeSS: 0, isDrawActive: false, declaredWinningNumber: null };
+
+        let depositFilter = 'pending';
+        let withdrawalFilter = 'pending';
+        let selectedChatUserId = null;
+
+        // Initialize state on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedUrl = localStorage.getItem('grand_rose_db_url');
+            if (savedUrl) {
+                document.getElementById('db-url').value = savedUrl;
+                connectToFirebase(savedUrl);
+            }
+        });
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'success' ? 'bg-emerald-900/90 text-emerald-300 border-emerald-500/30' :
+                            type === 'error' ? 'bg-rose-900/90 text-rose-300 border-rose-500/30' :
+                            'bg-slate-900/90 text-slate-300 border-slate-500/30';
+            
+            toast.className = `p-4 rounded-xl border flex items-center gap-3 shadow-lg ${bgClass} transition-all duration-300 transform translate-y-2`;
+            toast.innerHTML = `
+                <span class="material-symbols-outlined text-sm">${type === 'success' ? 'check_circle' : type === 'error' ? 'error' : 'info'}</span>
+                <span class="text-xs font-semibold">${message}</span>
+            `;
+            container.appendChild(toast);
+            
+            // Trigger animation
+            setTimeout(() => { toast.classList.remove('translate-y-2'); }, 10);
+            
+            // Auto remove
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function saveAndConnect() {
+            const urlInput = document.getElementById('db-url').value.trim();
+            if (!urlInput) {
+                showToast("Please enter a valid Firebase Realtime Database URL", "error");
+                return;
+            }
+            localStorage.setItem('grand_rose_db_url', urlInput);
+            connectToFirebase(urlInput);
+        }
+
+        function connectToFirebase(dbUrl) {
+            document.getElementById('status-dot').className = "h-3 w-3 rounded-full bg-amber-500 animate-pulse";
+            document.getElementById('status-text').className = "text-xs font-semibold text-amber-400 font-mono";
+            document.getElementById('status-text').innerText = "Connecting...";
+            document.getElementById('current-db-display').innerText = dbUrl;
+
+            try {
+                // Initialize Firebase App
+                const config = { databaseURL: dbUrl };
+                
+                // If app exists, delete first to re-initialize safely
+                if (firebase.apps.length) {
+                    firebase.app().delete().then(() => initFirebase(config));
+                } else {
+                    initFirebase(config);
+                }
+            } catch (e) {
+                showToast("Initialization error: " + e.message, "error");
+                document.getElementById('status-dot').className = "h-3 w-3 rounded-full bg-rose-500";
+                document.getElementById('status-text').className = "text-xs font-semibold text-rose-500 font-mono";
+                document.getElementById('status-text').innerText = "Error";
+            }
+        }
+
+        function initFirebase(config) {
+            app = firebase.initializeApp(config);
+            db = firebase.database();
+
+            // Setup listeners
+            connectedRef = db.ref(".info/connected");
+            connectedRef.on("value", (snap) => {
+                if (snap.val() === true) {
+                    document.getElementById('status-dot').className = "h-3 w-3 rounded-full bg-emerald-500";
+                    document.getElementById('status-text').className = "text-xs font-semibold text-emerald-400 font-mono";
+                    document.getElementById('status-text').innerText = "Online Realtime";
+                    showToast("Connected to Firebase Realtime Database successfully!", "success");
+                    startDataSynchronization();
+                } else {
+                    document.getElementById('status-dot').className = "h-3 w-3 rounded-full bg-amber-500 animate-pulse";
+                    document.getElementById('status-text').className = "text-xs font-semibold text-amber-400 font-mono";
+                    document.getElementById('status-text').innerText = "Disconnected";
+                }
+            });
+        }
+
+        function authenticateAdmin() {
+            if (!app) {
+                showToast("Please configure the database URL first.", "error");
+                return;
+            }
+            const email = document.getElementById('auth-email').value.trim();
+            const pass = document.getElementById('auth-password').value;
+
+            if (!email || !pass) {
+                showToast("Provide both Email and Password for Auth.", "error");
+                return;
+            }
+
+            firebase.auth().signInWithEmailAndPassword(email, pass)
+                .then((userCredential) => {
+                    showToast("Admin authenticated successfully!", "success");
+                    document.getElementById('btn-auth').className = "bg-emerald-600 text-white font-medium text-xs px-3 py-2 rounded-lg transition duration-200 flex items-center gap-1";
+                    document.getElementById('btn-auth').innerHTML = '<span class="material-symbols-outlined text-sm">check</span> Authenticated';
+                })
+                .catch((error) => {
+                    showToast("Authentication Failed: " + error.message, "error");
+                });
+        }
+
+        function startDataSynchronization() {
+            // 1. Sync User profiles
+            db.ref("users").on("value", (snapshot) => {
+                rawUsers = snapshot.val() || {};
+                renderDashboardMetrics();
+                renderUsersTable();
+                renderChatUsers();
+            }, (err) => {
+                showToast("Sync Error: " + err.message, "error");
+            });
+
+            // 2. Sync Deposit Requests
+            db.ref("deposit_requests").on("value", (snapshot) => {
+                rawDeposits = [];
+                const data = snapshot.val();
+                if (data) {
+                    if (Array.isArray(data)) {
+                        rawDeposits = data.filter(item => item !== null && item !== undefined);
+                    } else {
+                        Object.keys(data).forEach(key => {
+                            rawDeposits.push(data[key]);
+                        });
+                    }
+                }
+                renderDashboardMetrics();
+                renderDepositsTable();
+            });
+
+            // 3. Sync Withdrawal Requests
+            db.ref("withdrawal_requests").on("value", (snapshot) => {
+                rawWithdrawals = [];
+                const data = snapshot.val();
+                if (data) {
+                    if (Array.isArray(data)) {
+                        rawWithdrawals = data.filter(item => item !== null && item !== undefined);
+                    } else {
+                        Object.keys(data).forEach(key => {
+                            rawWithdrawals.push(data[key]);
+                        });
+                    }
+                }
+                renderDashboardMetrics();
+                renderWithdrawalsTable();
+            });
+
+            // 4. Sync Admin Draw Settings
+            db.ref("admin_draw_settings").on("value", (snapshot) => {
+                const data = snapshot.val();
+                if (data) {
+                    drawSettings = data;
+                    updateDrawUI();
+                }
+            });
+
+            // 5. Sync Draw results
+            db.ref("global_draws/lottery").on("value", (snapshot) => {
+                rawDrawResults = [];
+                const data = snapshot.val();
+                if (data) {
+                    if (Array.isArray(data)) {
+                        rawDrawResults = data.filter(x => x).reverse(); // newest first
+                    } else {
+                        Object.keys(data).forEach(k => rawDrawResults.push(data[k]));
+                        rawDrawResults.sort((a,b) => b.timestamp - a.timestamp);
+                    }
+                }
+                renderDrawHistoryTable();
+            });
+
+            // 6. Sync Announcements (notifications)
+            db.ref("notifications").on("value", (snapshot) => {
+                rawNotifications = [];
+                const data = snapshot.val();
+                if (data) {
+                    if (Array.isArray(data)) {
+                        rawNotifications = data.filter(x => x);
+                    } else {
+                        Object.keys(data).forEach(k => {
+                            const val = data[k];
+                            // If it has id, map it
+                            rawNotifications.push(val);
+                        });
+                    }
+                }
+                renderNotificationsList();
+            });
+
+            // 7. Sync Support Chat Messages
+            db.ref("support_messages").on("value", (snapshot) => {
+                rawSupportMessages = [];
+                const data = snapshot.val();
+                if (data) {
+                    if (Array.isArray(data)) {
+                        rawSupportMessages = data.filter(x => x);
+                    } else {
+                        Object.keys(data).forEach(k => rawSupportMessages.push(data[k]));
+                    }
+                }
+                renderChatUsers();
+                if (selectedChatUserId !== null) {
+                    renderChatMessages(selectedChatUserId);
+                }
+            });
+        }
+
+        // Switching Tabs Logic
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById('tab-' + tabId).classList.remove('hidden');
+
+            document.querySelectorAll('#sidebar-nav button').forEach(el => {
+                el.className = "tab-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition duration-150";
+            });
+
+            const activeBtn = event ? event.currentTarget : null;
+            if (activeBtn) {
+                activeBtn.className = "tab-btn active w-full flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl text-white bg-rose-600/10 border-l-4 border-rose-500 transition duration-150";
+            }
+        }
+
+        // Metrics Calculator
+        function renderDashboardMetrics() {
+            // Total users
+            const totalUsers = Object.keys(rawUsers).length;
+            document.getElementById('stat-users').innerText = totalUsers;
+
+            // Total user credits
+            let totalCredits = 0;
+            Object.values(rawUsers).forEach(u => {
+                totalCredits += (u.credits || 0);
+            });
+            document.getElementById('stat-credits').innerText = totalCredits.toLocaleString();
+
+            // Pending deposits
+            const pendingDep = rawDeposits.filter(d => d && d.status === 'pending').length;
+            document.getElementById('stat-pending-deposits').innerText = pendingDep;
+            const depBadge = document.getElementById('badge-deposits');
+            if (pendingDep > 0) {
+                depBadge.innerText = pendingDep;
+                depBadge.classList.remove('hidden');
+            } else {
+                depBadge.classList.add('hidden');
+            }
+
+            // Pending withdrawals
+            const pendingWith = rawWithdrawals.filter(w => w && w.status === 'pending').length;
+            document.getElementById('stat-pending-withdrawals').innerText = pendingWith;
+            const withBadge = document.getElementById('badge-withdrawals');
+            if (pendingWith > 0) {
+                withBadge.innerText = pendingWith;
+                withBadge.classList.remove('hidden');
+            } else {
+                withBadge.classList.add('hidden');
+            }
+        }
+
+        // Deposit status action
+        function updateDepositStatus(id, newStatus) {
+            if (!db) return;
+            
+            // Find index or key of deposit
+            db.ref("deposit_requests").once("value", (snap) => {
+                const data = snap.val();
+                let keyToUpdate = null;
+                
+                if (Array.isArray(data)) {
+                    for (let i = 0; i < data.length; i++) {
+                        if (data[i] && data[i].id === id) {
+                            keyToUpdate = i;
+                            break;
+                        }
+                    }
+                } else if (data) {
+                    Object.keys(data).forEach(k => {
+                        if (data[k] && data[k].id === id) {
+                            keyToUpdate = k;
+                        }
+                    });
+                }
+
+                if (keyToUpdate !== null) {
+                    db.ref(`deposit_requests/${keyToUpdate}/status`).set(newStatus)
+                        .then(() => {
+                            showToast(`Deposit request ID #${id} marked as ${newStatus}!`, "success");
+                        })
+                        .catch(err => {
+                            showToast("Update failed: " + err.message, "error");
+                        });
+                } else {
+                    showToast("Request not found in database", "error");
+                }
+            });
+        }
+
+        // Withdrawal status action
+        function updateWithdrawalStatus(id, newStatus) {
+            if (!db) return;
+            
+            db.ref("withdrawal_requests").once("value", (snap) => {
+                const data = snap.val();
+                let keyToUpdate = null;
+                
+                if (Array.isArray(data)) {
+                    for (let i = 0; i < data.length; i++) {
+                        if (data[i] && data[i].id === id) {
+                            keyToUpdate = i;
+                            break;
+                        }
+                    }
+                } else if (data) {
+                    Object.keys(data).forEach(k => {
+                        if (data[k] && data[k].id === id) {
+                            keyToUpdate = k;
+                        }
+                    });
+                }
+
+                if (keyToUpdate !== null) {
+                    db.ref(`withdrawal_requests/${keyToUpdate}/status`).set(newStatus)
+                        .then(() => {
+                            showToast(`Withdrawal request ID #${id} marked as ${newStatus}!`, "success");
+                        })
+                        .catch(err => {
+                            showToast("Update failed: " + err.message, "error");
+                        });
+                } else {
+                    showToast("Request not found in database", "error");
+                }
+            });
+        }
+
+        // Render Deposits Table
+        function filterDeposits(type) {
+            depositFilter = type;
+            document.getElementById('btn-dep-pending').className = type === 'pending' ? 'px-4 py-2 text-xs font-bold rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'px-4 py-2 text-xs font-bold rounded-lg bg-slate-800 text-slate-300 border border-slate-700';
+            document.getElementById('btn-dep-all').className = type === 'all' ? 'px-4 py-2 text-xs font-bold rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'px-4 py-2 text-xs font-bold rounded-lg bg-slate-800 text-slate-300 border border-slate-700';
+            renderDepositsTable();
+        }
+
+        function renderDepositsTable() {
+            const container = document.getElementById('table-deposits');
+            container.innerHTML = "";
+
+            let items = rawDeposits;
+            if (depositFilter === 'pending') {
+                items = rawDeposits.filter(d => d.status === 'pending');
+            }
+
+            // Sort newest first
+            items.sort((a,b) => b.id - a.id);
+
+            if (items.length === 0) {
+                container.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-500">No deposits matching filter.</td></tr>`;
+                return;
+            }
+
+            items.forEach(d => {
+                let statusBadge = '';
+                if (d.status === 'pending') statusBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">Pending</span>';
+                else if (d.status === 'success') statusBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Approved</span>';
+                else statusBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">Rejected</span>';
+
+                let actionButtons = '';
+                if (d.status === 'pending') {
+                    actionButtons = `
+                        <div class="flex justify-end gap-2">
+                            <button onclick="updateDepositStatus(${d.id}, 'success')" class="bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-500/30 px-2.5 py-1 rounded text-xs font-semibold transition duration-150">Approve</button>
+                            <button onclick="updateDepositStatus(${d.id}, 'failed')" class="bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-500/30 px-2.5 py-1 rounded text-xs font-semibold transition duration-150">Reject</button>
+                        </div>
+                    `;
+                } else {
+                    actionButtons = `<span class="text-xs text-slate-500">Processed</span>`;
+                }
+
+                container.innerHTML += `
+                    <tr>
+                        <td class="p-4 font-bold jetbrains text-xs">#DEP${d.id}</td>
+                        <td class="p-4">
+                            <div class="font-bold text-white">${escapeHtml(d.userName || 'No Name')}</div>
+                            <div class="text-[10px] text-slate-400">UID: ${d.userId}</div>
+                        </td>
+                        <td class="p-4 font-mono text-xs">${escapeHtml(d.userPhone || 'No Phone')}</td>
+                        <td class="p-4 font-bold text-emerald-400 jetbrains">${d.amount} Credits</td>
+                        <td class="p-4">${statusBadge}</td>
+                        <td class="p-4 text-right">${actionButtons}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Render Withdrawals Table
+        function filterWithdrawals(type) {
+            withdrawalFilter = type;
+            document.getElementById('btn-with-pending').className = type === 'pending' ? 'px-4 py-2 text-xs font-bold rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30' : 'px-4 py-2 text-xs font-bold rounded-lg bg-slate-800 text-slate-300 border border-slate-700';
+            document.getElementById('btn-with-all').className = type === 'all' ? 'px-4 py-2 text-xs font-bold rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30' : 'px-4 py-2 text-xs font-bold rounded-lg bg-slate-800 text-slate-300 border border-slate-700';
+            renderWithdrawalsTable();
+        }
+
+        function renderWithdrawalsTable() {
+            const container = document.getElementById('table-withdrawals');
+            container.innerHTML = "";
+
+            let items = rawWithdrawals;
+            if (withdrawalFilter === 'pending') {
+                items = rawWithdrawals.filter(w => w.status === 'pending');
+            }
+
+            // Sort newest first
+            items.sort((a,b) => b.id - a.id);
+
+            if (items.length === 0) {
+                container.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-500">No withdrawals matching filter.</td></tr>`;
+                return;
+            }
+
+            items.forEach(w => {
+                let statusBadge = '';
+                if (w.status === 'pending') statusBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">Pending</span>';
+                else if (w.status === 'success') statusBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Approved</span>';
+                else statusBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">Rejected</span>';
+
+                let actionButtons = '';
+                if (w.status === 'pending') {
+                    actionButtons = `
+                        <div class="flex justify-end gap-2">
+                            <button onclick="updateWithdrawalStatus(${w.id}, 'success')" class="bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-500/30 px-2.5 py-1 rounded text-xs font-semibold transition duration-150">Approve</button>
+                            <button onclick="updateWithdrawalStatus(${w.id}, 'failed')" class="bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-500/30 px-2.5 py-1 rounded text-xs font-semibold transition duration-150">Reject</button>
+                        </div>
+                    `;
+                } else {
+                    actionButtons = `<span class="text-xs text-slate-500">Processed</span>`;
+                }
+
+                // Gather bank details if the user exists
+                const userObj = rawUsers[w.userId] || {};
+                const bankInfo = userObj.bankAccountNumber ? 
+                    `<div class="text-[10px] text-slate-400">A/C: ${escapeHtml(userObj.bankAccountNumber)}<br>IFSC: ${escapeHtml(userObj.bankIfscCode)}<br>Holder: ${escapeHtml(userObj.bankHolderName)}</div>` : 
+                    `<span class="text-[10px] text-slate-500 italic">No bank set</span>`;
+
+                container.innerHTML += `
+                    <tr>
+                        <td class="p-4 font-bold jetbrains text-xs">#WITH${w.id}</td>
+                        <td class="p-4">
+                            <div class="font-bold text-white">${escapeHtml(w.userName || 'No Name')}</div>
+                            <div class="text-[10px] text-slate-400">UID: ${w.userId}</div>
+                        </td>
+                        <td class="p-4 font-mono text-xs">${escapeHtml(w.userPhone || 'No Phone')}</td>
+                        <td class="p-4 font-bold text-rose-400 jetbrains">${w.amount} Credits</td>
+                        <td class="p-4">${bankInfo}</td>
+                        <td class="p-4 text-right">${actionButtons}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Draw Timer operations
+        function updateDrawUI() {
+            // Checkbox
+            document.getElementById('draw-active-checkbox').checked = drawSettings.isDrawActive;
+
+            // hh, mm, ss
+            document.getElementById('target-hh').value = drawSettings.targetTimeHH;
+            document.getElementById('target-mm').value = drawSettings.targetTimeMM;
+            document.getElementById('target-ss').value = drawSettings.targetTimeSS;
+
+            // Overview badge
+            const badge = document.getElementById('active-draw-badge');
+            if (drawSettings.isDrawActive) {
+                badge.className = "px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+                badge.innerText = "ACTIVE COUNTDOWN";
+            } else {
+                badge.className = "px-3 py-1 rounded-full text-xs font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20";
+                badge.innerText = "DRAWS DISABLED";
+            }
+
+            // Overview details
+            const hhStr = String(drawSettings.targetTimeHH).padStart(2, '0');
+            const mmStr = String(drawSettings.targetTimeMM).padStart(2, '0');
+            const ssStr = String(drawSettings.targetTimeSS).padStart(2, '0');
+            document.getElementById('overview-draw-time').innerText = `${hhStr}:${mmStr}:${ssStr}`;
+            document.getElementById('overview-last-winning').innerText = drawSettings.declaredWinningNumber !== undefined && drawSettings.declaredWinningNumber !== null ? drawSettings.declaredWinningNumber : "None";
+        }
+
+        function saveDrawSettings() {
+            if (!db) return;
+            const active = document.getElementById('draw-active-checkbox').checked;
+            const hh = parseInt(document.getElementById('target-hh').value) || 0;
+            const mm = parseInt(document.getElementById('target-mm').value) || 0;
+            const ss = parseInt(document.getElementById('target-ss').value) || 0;
+
+            const updatedSettings = {
+                id: 1,
+                targetTimeHH: hh,
+                targetTimeMM: mm,
+                targetTimeSS: ss,
+                isDrawActive: active,
+                declaredWinningNumber: drawSettings.declaredWinningNumber || null
+            };
+
+            db.ref("admin_draw_settings").set(updatedSettings)
+                .then(() => {
+                    showToast("Lottery target timer settings updated in Firebase!", "success");
+                })
+                .catch(err => {
+                    showToast("Save failed: " + err.message, "error");
+                });
+        }
+
+        function declareWinningNumber() {
+            if (!db) return;
+            const winValStr = document.getElementById('winning-num-input').value;
+            if (winValStr === "") {
+                showToast("Please input a valid winning number", "error");
+                return;
+            }
+            const winNumber = parseInt(winValStr);
+            if (winNumber < 0 || winNumber > 999) {
+                showToast("Winning number must be between 0 and 999", "error");
+                return;
+            }
+
+            // Write 1: Update admin_draw_settings to set declaredWinningNumber
+            const updatedSettings = {
+                ...drawSettings,
+                declaredWinningNumber: winNumber
+            };
+
+            // Write 2: Add a new DrawResult in global_draws/lottery
+            db.ref("global_draws/lottery").once("value", (snap) => {
+                const list = snap.val() || [];
+                let newId = 1;
+                let newList = [];
+                
+                if (Array.isArray(list)) {
+                    newList = [...list];
+                    // Clean nulls
+                    newList = newList.filter(x => x);
+                    newId = newList.length > 0 ? Math.max(...newList.map(d => d.id)) + 1 : 1;
+                } else if (list) {
+                    Object.values(list).forEach(item => {
+                        newList.push(item);
+                    });
+                    newId = newList.length > 0 ? Math.max(...newList.map(d => d.id)) + 1 : 1;
+                }
+
+                const newDrawResult = {
+                    id: newId,
+                    timestamp: Date.now(),
+                    winningNumber: winNumber
+                };
+
+                // Save both draw result and update the setting
+                const updates = {};
+                updates["admin_draw_settings/declaredWinningNumber"] = winNumber;
+                updates[`global_draws/lottery/${newId}`] = newDrawResult;
+
+                db.ref().update(updates)
+                    .then(() => {
+                        showToast(`Draw Result #${newId} Declared! Winning number is ${winNumber}. Connected client devices will receive payouts instantly!`, "success");
+                        document.getElementById('winning-num-input').value = "";
+                    })
+                    .catch(err => {
+                        showToast("Failed to declare results: " + err.message, "error");
+                    });
+            });
+        }
+
+        function renderDrawHistoryTable() {
+            const container = document.getElementById('table-draw-results');
+            container.innerHTML = "";
+
+            if (rawDrawResults.length === 0) {
+                container.innerHTML = `<tr><td colspan="3" class="p-4 text-center text-slate-500">No historic draw records found in Firebase.</td></tr>`;
+                return;
+            }
+
+            rawDrawResults.forEach(r => {
+                const date = new Date(r.timestamp).toLocaleString();
+                container.innerHTML += `
+                    <tr class="hover:bg-slate-800/20">
+                        <td class="p-3 font-bold jetbrains text-rose-400">#DRAW${r.id}</td>
+                        <td class="p-3 text-slate-400 text-xs">${date}</td>
+                        <td class="p-3"><span class="bg-rose-500/20 text-rose-300 border border-rose-500/30 px-3 py-1 rounded-full font-extrabold jetbrains">${r.winningNumber}</span></td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Render Users List & Adjust Credit Balance
+        function renderUsersTable() {
+            const container = document.getElementById('table-users');
+            container.innerHTML = "";
+
+            const users = Object.values(rawUsers);
+            if (users.length === 0) {
+                container.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-500">No registered users in Firebase.</td></tr>`;
+                return;
+            }
+
+            users.sort((a,b) => a.id - b.id);
+
+            users.forEach(u => {
+                const bankInfo = u.bankAccountNumber ? 
+                    `<div class="text-[11px] text-slate-300">
+                        <strong>Holder:</strong> ${escapeHtml(u.bankHolderName)}<br>
+                        <strong>A/C:</strong> ${escapeHtml(u.bankAccountNumber)}<br>
+                        <strong>IFSC:</strong> ${escapeHtml(u.bankIfscCode)}
+                     </div>` : 
+                    `<span class="text-xs text-slate-500 italic">No bank details</span>`;
+
+                container.innerHTML += `
+                    <tr class="hover:bg-slate-800/10">
+                        <td class="p-4 font-bold jetbrains text-xs">#USER${u.id}</td>
+                        <td class="p-4">
+                            <div class="font-extrabold text-white">${escapeHtml(u.name || 'Anonymous')}</div>
+                            <div class="text-[10px] ${u.isLoggedIn ? 'text-emerald-400 font-semibold' : 'text-slate-500'}">
+                                ${u.isLoggedIn ? '● Active Session' : 'Offline'}
+                            </div>
+                        </td>
+                        <td class="p-4 font-mono text-xs">${escapeHtml(u.phone || 'N/A')}</td>
+                        <td class="p-4 font-bold text-emerald-400 jetbrains text-base">${u.credits} Credits</td>
+                        <td class="p-4">${bankInfo}</td>
+                        <td class="p-4 text-right">
+                            <div class="flex justify-end items-center gap-1">
+                                <input type="number" id="input-credit-${u.id}" placeholder="Set balance" class="bg-slate-950 border border-slate-700 text-white rounded-lg focus:ring-rose-500 focus:border-rose-500 p-1.5 w-24 text-center font-mono text-xs" />
+                                <button onclick="setDirectUserBalance(${u.id})" class="bg-slate-800 hover:bg-slate-700 hover:text-white border border-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition duration-150">Set</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function setDirectUserBalance(userId) {
+            if (!db) return;
+            const input = document.getElementById(`input-credit-${userId}`);
+            const amountStr = input.value;
+            if (amountStr === "") {
+                showToast("Please enter an amount", "error");
+                return;
+            }
+            const amount = parseInt(amountStr);
+            if (amount < 0) {
+                showToast("Balance cannot be negative", "error");
+                return;
+            }
+
+            db.ref(`users/${userId}/credits`).set(amount)
+                .then(() => {
+                    showToast(`Updated balance of user ID #${userId} to ${amount} credits!`, "success");
+                    input.value = "";
+                })
+                .catch(err => {
+                    showToast("Failed to modify user credits: " + err.message, "error");
+                });
+        }
+
+        // Support Chat live desk
+        function renderChatUsers() {
+            const listContainer = document.getElementById('chat-users-list');
+            
+            // Find unique userIds in support_messages
+            const usersMap = {};
+            rawSupportMessages.forEach(m => {
+                if (m.userId) {
+                    usersMap[m.userId] = {
+                        userId: m.userId,
+                        userName: m.userName || 'Anonymous',
+                        lastMsg: m.message,
+                        timestamp: m.timestamp
+                    };
+                }
+            });
+
+            const uniqueUsers = Object.values(usersMap).sort((a,b) => b.timestamp - a.timestamp);
+
+            if (uniqueUsers.length === 0) {
+                listContainer.innerHTML = `<div class="p-4 text-center text-slate-500 text-xs">No active support conversations.</div>`;
+                return;
+            }
+
+            listContainer.innerHTML = "";
+            
+            // Check if any support message is unread/unanswered
+            let hasNewMsg = false;
+
+            uniqueUsers.forEach(cu => {
+                // Find user info phone
+                const profileObj = rawUsers[cu.userId] || {};
+                const userPhone = profileObj.phone || 'No phone';
+                
+                // See if last message of user is from customer (meaning admin hasn't responded)
+                const userHistory = rawSupportMessages.filter(m => m.userId === cu.userId);
+                const lastMsgObj = userHistory[userHistory.length - 1] || {};
+                const isUnanswered = lastMsgObj && !lastMsgObj.isFromAdmin;
+                if (isUnanswered) hasNewMsg = true;
+
+                const activeClass = selectedChatUserId === cu.userId ? 'bg-rose-500/10 border-l-4 border-rose-500' : 'hover:bg-slate-800/40';
+                const dotHtml = isUnanswered ? '<span class="h-2 w-2 rounded-full bg-rose-500 self-center"></span>' : '';
+
+                listContainer.innerHTML += `
+                    <div onclick="selectSupportChat(${cu.userId}, '${escapeHtml(cu.userName)}', '${escapeHtml(userPhone)}')" class="p-4 cursor-pointer flex items-center gap-3 transition-all ${activeClass}">
+                        <div class="h-9 w-9 rounded-full bg-rose-600/20 text-rose-300 flex items-center justify-center font-bold text-sm shrink-0">
+                            ${cu.userName.charAt(0).toUpperCase()}
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between">
+                                <h4 class="text-xs font-extrabold text-white truncate">${escapeHtml(cu.userName)}</h4>
+                                <span class="text-[9px] text-slate-500 font-mono">${new Date(cu.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtml(cu.lastMsg)}</p>
+                        </div>
+                        ${dotHtml}
+                    </div>
+                `;
+            });
+
+            const badgeChat = document.getElementById('badge-chat');
+            if (hasNewMsg) {
+                badgeChat.classList.remove('hidden');
+            } else {
+                badgeChat.classList.add('hidden');
+            }
+        }
+
+        function selectSupportChat(userId, name, phone) {
+            selectedChatUserId = userId;
+            
+            // Highlight header
+            document.getElementById('chat-header-avatar').innerText = name.charAt(0).toUpperCase();
+            document.getElementById('chat-header-name').innerText = name;
+            document.getElementById('chat-header-phone').innerText = phone;
+
+            // Enable inputs
+            document.getElementById('chat-input-text').removeAttribute('disabled');
+            document.getElementById('btn-chat-send').removeAttribute('disabled');
+
+            // Render Messages
+            renderChatMessages(userId);
+            renderChatUsers(); // Refresh highlights
+        }
+
+        function renderChatMessages(userId) {
+            const chatBox = document.getElementById('chat-messages-area');
+            const messages = rawSupportMessages.filter(m => m.userId === userId);
+
+            if (messages.length === 0) {
+                chatBox.innerHTML = `<div class="m-auto text-xs text-slate-500">No chat history.</div>`;
+                return;
+            }
+
+            // Sort oldest first for chat flow
+            messages.sort((a,b) => a.timestamp - b.timestamp);
+
+            chatBox.innerHTML = "";
+            messages.forEach(m => {
+                const alignRight = m.isFromAdmin;
+                const bubbleBg = alignRight ? 'bg-rose-600/20 border-rose-500/30 text-rose-100 self-end rounded-tr-none' : 'bg-slate-800 text-slate-100 self-start rounded-tl-none';
+                const timeStr = new Date(m.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+                chatBox.innerHTML += `
+                    <div class="max-w-[80%] p-3 rounded-2xl border ${bubbleBg}">
+                        <p class="text-xs leading-relaxed break-words">${escapeHtml(m.message)}</p>
+                        <span class="text-[9px] text-slate-400 block text-right mt-1 font-mono">${timeStr}</span>
+                    </div>
+                `;
+            });
+
+            // Scroll to bottom
+            setTimeout(() => { chatBox.scrollTop = chatBox.scrollHeight; }, 50);
+        }
+
+        function sendChatMessage() {
+            if (!db || selectedChatUserId === null) return;
+            const input = document.getElementById('chat-input-text');
+            const text = input.value.trim();
+            if (!text) return;
+
+            // Fetch user info for message schema
+            const userObj = rawUsers[selectedChatUserId] || {};
+            const userName = userObj.name || 'Anonymous';
+
+            db.ref("support_messages").once("value", (snap) => {
+                const list = snap.val() || [];
+                let newId = 1;
+                
+                if (Array.isArray(list)) {
+                    const cleanList = list.filter(x => x);
+                    newId = cleanList.length > 0 ? Math.max(...cleanList.map(m => m.id)) + 1 : 1;
+                } else {
+                    const cleanList = Object.values(list);
+                    newId = cleanList.length > 0 ? Math.max(...cleanList.map(m => m.id)) + 1 : 1;
+                }
+
+                const newMsg = {
+                    id: newId,
+                    userId: selectedChatUserId,
+                    userName: userName,
+                    message: text,
+                    isFromAdmin: true,
+                    timestamp: Date.now()
+                };
+
+                db.ref(`support_messages/${newId}`).set(newMsg)
+                    .then(() => {
+                        input.value = "";
+                        renderChatMessages(selectedChatUserId);
+                    })
+                    .catch(err => {
+                        showToast("Failed to send message: " + err.message, "error");
+                    });
+            });
+        }
+
+        // Handle Enter key inside support chat input
+        document.getElementById('chat-input-text').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                sendChatMessage();
+            }
+        });
+
+        // Announcements creator
+        function createNotification() {
+            if (!db) {
+                showToast("Connect database first", "error");
+                return;
+            }
+            const titleInput = document.getElementById('notif-title');
+            const messageInput = document.getElementById('notif-message');
+
+            const title = titleInput.value.trim();
+            const message = messageInput.value.trim();
+
+            if (!title || !message) {
+                showToast("Announcement title and body cannot be empty", "error");
+                return;
+            }
+
+            db.ref("notifications").once("value", (snap) => {
+                const list = snap.val() || [];
+                let newId = 1;
+                
+                if (Array.isArray(list)) {
+                    const cleanList = list.filter(x => x);
+                    newId = cleanList.length > 0 ? Math.max(...cleanList.map(n => n.id)) + 1 : 1;
+                } else {
+                    const cleanList = Object.values(list);
+                    newId = cleanList.length > 0 ? Math.max(...cleanList.map(n => n.id)) + 1 : 1;
+                }
+
+                const newNotif = {
+                    id: newId,
+                    title: title,
+                    message: message,
+                    timestamp: Date.now()
+                };
+
+                db.ref(`notifications/${newId}`).set(newNotif)
+                    .then(() => {
+                        showToast("Announcement broadcasted successfully to all devices!", "success");
+                        titleInput.value = "";
+                        messageInput.value = "";
+                    })
+                    .catch(err => {
+                        showToast("Publish failed: " + err.message, "error");
+                    });
+            });
+        }
+
+        function deleteNotification(id) {
+            if (!db) return;
+            
+            db.ref("notifications").once("value", (snap) => {
+                const data = snap.val();
+                let keyToDelete = null;
+
+                if (Array.isArray(data)) {
+                    for (let i = 0; i < data.length; i++) {
+                        if (data[i] && data[i].id === id) {
+                            keyToDelete = i;
+                            break;
+                        }
+                    }
+                } else if (data) {
+                    Object.keys(data).forEach(k => {
+                        if (data[k] && data[k].id === id) {
+                            keyToDelete = k;
+                        }
+                    });
+                }
+
+                if (keyToDelete !== null) {
+                    db.ref(`notifications/${keyToDelete}`).remove()
+                        .then(() => {
+                            showToast("Announcement removed!", "success");
+                        })
+                        .catch(err => {
+                            showToast("Deletion failed: " + err.message, "error");
+                        });
+                }
+            });
+        }
+
+        function renderNotificationsList() {
+            const container = document.getElementById('list-notifications');
+            container.innerHTML = "";
+
+            if (rawNotifications.length === 0) {
+                container.innerHTML = `<div class="text-center text-slate-500 py-8 text-xs">No active announcements broadcasted yet.</div>`;
+                return;
+            }
+
+            // Sort newest first
+            const sorted = [...rawNotifications].sort((a,b) => b.timestamp - a.timestamp);
+
+            sorted.forEach(n => {
+                const dateStr = new Date(n.timestamp).toLocaleString();
+                container.innerHTML += `
+                    <div class="p-4 bg-slate-900/40 rounded-xl border border-slate-800 flex justify-between gap-4 items-start hover:border-slate-700/60 transition duration-150">
+                        <div class="space-y-1">
+                            <span class="text-[9px] text-slate-500 font-mono">${dateStr}</span>
+                            <h4 class="text-sm font-extrabold text-white">${escapeHtml(n.title)}</h4>
+                            <p class="text-xs text-slate-400 leading-relaxed">${escapeHtml(n.message)}</p>
+                        </div>
+                        <button onclick="deleteNotification(${n.id})" class="text-slate-500 hover:text-rose-400 p-1 shrink-0 transition duration-150">
+                            <span class="material-symbols-outlined text-sm">delete</span>
+                        </button>
+                    </div>
+                `;
+            });
+        }
+
+        // HTML escaping utility to prevent XSS
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>

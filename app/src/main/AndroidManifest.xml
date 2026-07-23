@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="NELottery"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.NoTitleBar"
+        android:name="android.app.Application">
+        <activity
+            android:name="com.example.MainActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Custom Scheme Deep Links (e.g. nelottery://ref?ref=CODE or nelottery://?ref=CODE) -->
+            <intent-filter android:label="Northeastern Lottery Custom Link">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="nelottery" />
+            </intent-filter>
+
+            <!-- Web Deep Links (e.g. https://nelottery.apk/ref=CODE) -->
+            <intent-filter android:autoVerify="true" android:label="Northeastern Lottery Web Link">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="nelottery.apk" />
+                <data android:host="*.nelottery.apk" />
+                <data android:host="nelotterydraw.com" />
+                <data android:host="*.nelotterydraw.com" />
+                <data android:host="ne-lottery-draw.web.app" />
+                <data android:host="ne-lottery-draw.firebaseapp.com" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

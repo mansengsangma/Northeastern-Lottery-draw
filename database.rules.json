@@ -1,0 +1,70 @@
+{
+  "rules": {
+    "users": {
+      ".read": true,
+      ".write": true
+    },
+    "tickets": {
+      ".read": true,
+      ".write": true
+    },
+    "global_draws": {
+      ".read": true,
+      ".write": true,
+      "lottery": {
+        ".indexOn": ["drawTime", "status"]
+      }
+    },
+    "global_raffle_results": {
+      ".read": true,
+      ".write": true
+    },
+    "draw_results": {
+      ".read": true,
+      ".write": true
+    },
+    "raffle_bids": {
+      ".read": true,
+      ".write": true
+    },
+    "admin_draw_settings": {
+      ".read": true,
+      ".write": true
+    },
+    "withdrawal_requests": {
+      ".read": true,
+      ".write": true
+    },
+    "deposit_requests": {
+      ".read": true,
+      ".write": true
+    },
+    "support_messages": {
+      ".read": true,
+      ".write": true
+    },
+    "notifications": {
+      ".read": true,
+      ".write": true
+    },
+    "is_raffle_auto_declared": {
+      ".read": true,
+      ".write": true
+    },
+    "invite_friends": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": ["referralCode", "timestamp"]
+    },
+    "lottery_tickets": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": ["phone", "drawTime", "status"]
+    },
+    "lottery_draws": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": ["drawTime", "status"]
+    }
+  }
+}
