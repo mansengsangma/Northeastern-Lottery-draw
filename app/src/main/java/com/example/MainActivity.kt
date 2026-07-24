@@ -2894,6 +2894,7 @@ fun HistoryScreen(viewModel: LotteryViewModel = viewModel()) {
     var showShiftWiseResults by remember { mutableStateOf(true) }
     var drawSearchQuery by remember { mutableStateOf("") }
     var selectedShiftFilter by remember { mutableStateOf("ALL") }
+    var selectedDateFilter by remember { mutableStateOf("2DAYS") } // Default to Within 2 Days (48 Hours)
     
     fun getDayLabel(dateStr: String, timestamp: Long): String {
         val cal = java.util.Calendar.getInstance()
@@ -3234,6 +3235,36 @@ fun HistoryScreen(viewModel: LotteryViewModel = viewModel()) {
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 
+                                // Date Filter Chips (2 Days Record, Today, Yesterday, All Time)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    listOf(
+                                        "2DAYS" to "Within 2 Days 📅",
+                                        "TODAY" to "Today ☀️",
+                                        "YESTERDAY" to "Yesterday 🗓️",
+                                        "ALL" to "All Time 📜"
+                                    ).forEach { (code, label) ->
+                                        val isSelected = selectedDateFilter == code
+                                        Surface(
+                                            color = if (isSelected) Color(0xFF6A1B9A) else Color(0xFFF0F0F0),
+                                            shape = RoundedCornerShape(16.dp),
+                                            border = BorderStroke(1.dp, if (isSelected) Color(0xFF6A1B9A) else Color(0xFFE0E0E0)),
+                                            modifier = Modifier.clickable { selectedDateFilter = code }
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                color = if (isSelected) Color.White else Color.DarkGray,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+
                                 // Shift Filter Chips
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -3266,7 +3297,10 @@ fun HistoryScreen(viewModel: LotteryViewModel = viewModel()) {
 
                             val drawsWithin1Hour = recentDraws.filter { System.currentTimeMillis() - it.timestamp < 3600000 }
                             
-                            // Apply filters to full history (no 24h truncation!)
+                            // Apply date range and shift filters to draw history
+                            val nowMs = System.currentTimeMillis()
+                            val twoDaysMs = 2 * 24 * 60 * 60 * 1000L
+                            
                             val filteredHistory = recentDraws.filter { draw ->
                                 val numStr = String.format("%02d", draw.winningNumber)
                                 val matchesSearch = drawSearchQuery.isBlank() || numStr.contains(drawSearchQuery)
@@ -3281,7 +3315,24 @@ fun HistoryScreen(viewModel: LotteryViewModel = viewModel()) {
                                     "18" -> drawHour == 18
                                     else -> true
                                 }
-                                matchesSearch && matchesShift
+                                
+                                val matchesDate = when (selectedDateFilter) {
+                                    "2DAYS" -> (nowMs - draw.timestamp) < twoDaysMs
+                                    "TODAY" -> {
+                                        val calNow = java.util.Calendar.getInstance()
+                                        calNow.get(java.util.Calendar.YEAR) == cal.get(java.util.Calendar.YEAR) &&
+                                        calNow.get(java.util.Calendar.DAY_OF_YEAR) == cal.get(java.util.Calendar.DAY_OF_YEAR)
+                                    }
+                                    "YESTERDAY" -> {
+                                        val calYest = java.util.Calendar.getInstance()
+                                        calYest.add(java.util.Calendar.DAY_OF_YEAR, -1)
+                                        calYest.get(java.util.Calendar.YEAR) == cal.get(java.util.Calendar.YEAR) &&
+                                        calYest.get(java.util.Calendar.DAY_OF_YEAR) == cal.get(java.util.Calendar.DAY_OF_YEAR)
+                                    }
+                                    else -> true
+                                }
+                                
+                                matchesSearch && matchesShift && matchesDate
                             }
 
                             Column(
@@ -3891,7 +3942,7 @@ fun WalletScreen(viewModel: LotteryViewModel = viewModel()) {
                 }
             }
 
-            // DEPOSIT SECTION
+            // DEPOSIT SECTION WITH DIRECT QR CODE
             Card(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -3899,58 +3950,171 @@ fun WalletScreen(viewModel: LotteryViewModel = viewModel()) {
                 elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.AccountBalanceWallet, 
-                            contentDescription = null, 
-                            tint = Color(0xFF388E3C),
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            "QUICK DEPOSIT", 
-                            color = Color(0xFF388E3C), 
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 18.sp
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Default.AccountBalanceWallet, 
+                                contentDescription = null, 
+                                tint = Color(0xFF388E3C),
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                "QUICK DEPOSIT", 
+                                color = Color(0xFF388E3C), 
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 18.sp
+                            )
+                        }
+                        
+                        Surface(
+                            color = Color(0xFFE8F5E9),
+                            shape = RoundedCornerShape(20.dp)
+                        ) {
+                            Text(
+                                "INSTANT CREDITS",
+                                color = Color(0xFF2E7D32),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                     
                     Spacer(modifier = Modifier.height(16.dp))
                     
-                    Text(
-                        "Add funds to your wallet using GPay, Paytm, or PhonePe. Credits are added instantly.",
-                        color = Color.Gray,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp
-                    )
+                    val context = LocalContext.current
+                    val upiId = "mansengs53@okhdfcbank"
+                    val payeeName = "Manseng Sangma"
+                    val currentAmountVal = depositAmount.toIntOrNull() ?: 0
                     
-                    Spacer(modifier = Modifier.height(20.dp))
+                    val upiUri = if (currentAmountVal > 0) {
+                        "upi://pay?pa=$upiId&pn=${java.net.URLEncoder.encode(payeeName, "UTF-8")}&am=$currentAmountVal&cu=INR"
+                    } else {
+                        "upi://pay?pa=$upiId&pn=${java.net.URLEncoder.encode(payeeName, "UTF-8")}&cu=INR"
+                    }
                     
-                    Text("Select Payment Method", color = Color.DarkGray, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    
-                    Row(
+                    val upiQrCodeUrl = try {
+                        "https://api.qrserver.com/v1/create-qr-code/?size=350x350&data=" + java.net.URLEncoder.encode(upiUri, "UTF-8")
+                    } catch (e: Exception) {
+                        ""
+                    }
+
+                    // DIRECT QR CODE DISPLAY BOX (Matching Google Pay / UPI Style)
+                    Card(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF2F5F9)),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, Color(0xFFE0E6ED))
                     ) {
-                        listOf("GPay", "Paytm", "PhonePe").forEach { method ->
-                            val isSelected = selectedPaymentMethod == method
-                            Surface(
-                                onClick = { selectedPaymentMethod = method },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) Color(0xFF388E3C).copy(alpha = 0.1f) else Color.Transparent,
-                                border = BorderStroke(1.dp, if (isSelected) Color(0xFF388E3C) else Color.LightGray.copy(alpha = 0.5f)),
-                                modifier = Modifier.weight(1f)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            // Payee Name & Avatar
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
                             ) {
+                                Surface(
+                                    modifier = Modifier.size(36.dp),
+                                    shape = CircleShape,
+                                    color = Color(0xFF2E7D32)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            "MS",
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    method,
-                                    modifier = Modifier.padding(vertical = 12.dp),
-                                    textAlign = TextAlign.Center,
-                                    fontSize = 13.sp,
+                                    payeeName,
+                                    fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) Color(0xFF388E3C) else Color.Gray
+                                    color = Color(0xFF1F2937)
                                 )
                             }
+                            
+                            Spacer(modifier = Modifier.height(16.dp))
+                            
+                            // White QR Code Container
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                shape = RoundedCornerShape(20.dp),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                                modifier = Modifier.fillMaxWidth(0.85f)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    if (upiQrCodeUrl.isNotEmpty()) {
+                                        Box(
+                                            modifier = Modifier.size(210.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            AsyncImage(
+                                                model = upiQrCodeUrl,
+                                                contentDescription = "UPI Deposit QR Code",
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .clip(RoundedCornerShape(8.dp)),
+                                                contentScale = ContentScale.Fit
+                                            )
+                                        }
+                                    }
+                                    
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                val clip = android.content.ClipData.newPlainText("UPI ID", upiId)
+                                                clipboard.setPrimaryClip(clip)
+                                                scope.launch { snackbarHostState.showSnackbar("UPI ID Copied: $upiId") }
+                                            }
+                                            .background(Color(0xFFF3F4F6), RoundedCornerShape(10.dp))
+                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            "UPI ID: $upiId",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF374151)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Icon(
+                                            Icons.Default.ContentCopy,
+                                            contentDescription = "Copy UPI ID",
+                                            tint = Color(0xFF2E7D32),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            
+                            Spacer(modifier = Modifier.height(12.dp))
+                            
+                            Text(
+                                "Scan to pay with any UPI app",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color(0xFF4B5563)
+                            )
                         }
                     }
                     
@@ -3976,7 +4140,7 @@ fun WalletScreen(viewModel: LotteryViewModel = viewModel()) {
                         }
                     }
                     
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -4002,54 +4166,59 @@ fun WalletScreen(viewModel: LotteryViewModel = viewModel()) {
                         }
                     }
                     
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
+                    
+                    OutlinedTextField(
+                        value = depositAmount,
+                        onValueChange = { if (it.all { char -> char.isDigit() }) depositAmount = it },
+                        placeholder = { Text("Enter deposit amount (e.g. 500)", color = Color.LightGray) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        leadingIcon = { Text("₹", color = Color.Gray, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.Black,
+                            unfocusedTextColor = Color.Black,
+                            focusedBorderColor = Color(0xFF388E3C),
+                            unfocusedBorderColor = Color.LightGray.copy(alpha = 0.5f),
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White
+                        )
+                    )
+                    
+                    Spacer(modifier = Modifier.height(16.dp))
                     
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        OutlinedTextField(
-                            value = depositAmount,
-                            onValueChange = { if (it.all { char -> char.isDigit() }) depositAmount = it },
-                            placeholder = { Text("Amount to add", color = Color.LightGray) },
-                            modifier = Modifier.weight(1f),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            leadingIcon = { Text("₹", color = Color.Gray, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.Black,
-                                unfocusedTextColor = Color.Black,
-                                focusedBorderColor = Color(0xFF388E3C),
-                                unfocusedBorderColor = Color.LightGray.copy(alpha = 0.5f),
-                                focusedContainerColor = Color.White,
-                                unfocusedContainerColor = Color.White
-                            )
-                        )
-                        
-                        val context = LocalContext.current
+                        // Direct Pay via App button
                         Button(
                             onClick = {
                                 val amount = depositAmount.toIntOrNull() ?: 0
-                                if (amount > 0) {
-                                    val uri = "upi://pay?pa=mansengs53@okhdfcbank&pn=Manseng%20Sangma&am=$amount&cu=INR"
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri))
-                                    try {
-                                        context.startActivity(intent)
-                                    } catch (e: Exception) {
-                                        scope.launch { snackbarHostState.showSnackbar("No UPI app found") }
-                                    }
+                                val uri = if (amount > 0) {
+                                    "upi://pay?pa=$upiId&pn=${java.net.URLEncoder.encode(payeeName, "UTF-8")}&am=$amount&cu=INR"
                                 } else {
-                                    scope.launch { snackbarHostState.showSnackbar("Enter valid amount") }
+                                    "upi://pay?pa=$upiId&pn=${java.net.URLEncoder.encode(payeeName, "UTF-8")}&cu=INR"
+                                }
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri))
+                                try {
+                                    context.startActivity(intent)
+                                } catch (e: Exception) {
+                                    scope.launch { snackbarHostState.showSnackbar("No UPI app (GPay/Paytm/PhonePe) found") }
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF388E3C))
+                            modifier = Modifier.weight(1f).height(52.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1976D2))
                         ) {
-                            Text("Pay via UPI", fontWeight = FontWeight.Bold)
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Pay via UPI App", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                         
+                        // Submit Deposit Request button
                         Button(
                             onClick = {
                                 val amount = depositAmount.toIntOrNull() ?: 0
@@ -4060,12 +4229,12 @@ fun WalletScreen(viewModel: LotteryViewModel = viewModel()) {
                                     }
                                 }
                             },
-                            modifier = Modifier.height(56.dp),
+                            modifier = Modifier.weight(1f).height(52.dp),
                             shape = RoundedCornerShape(12.dp),
-                            enabled = depositAmount.isNotBlank(),
+                            enabled = depositAmount.isNotBlank() && (depositAmount.toIntOrNull() ?: 0) >= 100,
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF388E3C))
                         ) {
-                            Text("DEPOSIT", fontWeight = FontWeight.Bold)
+                            Text("Submit Deposit", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
                 }
@@ -4644,7 +4813,7 @@ fun ReferralScreen(viewModel: LotteryViewModel = viewModel()) {
     var apkUrlInput by remember { mutableStateOf("") }
 
     val refCode = if (referralCode.isNotBlank()) referralCode else "NE8132"
-    val activeAppLink = savedApkUrl.ifBlank { "https://nelottery.apk" }
+    val activeAppLink = savedApkUrl.ifBlank { "https://ne-lottery-draw.web.app" }
 
     val personalInviteLink = if (savedApkUrl.isNotBlank()) {
         val link = savedApkUrl.trim()
@@ -4653,12 +4822,12 @@ fun ReferralScreen(viewModel: LotteryViewModel = viewModel()) {
         } else if (link.contains("?")) {
             "$link&ref=$refCode"
         } else if (link.endsWith("/")) {
-            "${link}ref=$refCode"
+            "${link}?ref=$refCode"
         } else {
-            "$link/ref=$refCode"
+            "$link/?ref=$refCode"
         }
     } else {
-        "https://nelottery.apk/ref=$refCode"
+        "https://ne-lottery-draw.web.app/?ref=$refCode"
     }
 
     val qrCodeUrl = try {
@@ -4923,7 +5092,7 @@ fun ReferralScreen(viewModel: LotteryViewModel = viewModel()) {
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = savedApkUrl.ifBlank { "https://nelottery.apk (Invite: https://nelottery.apk/ref=NE8132)" },
+                                text = savedApkUrl.ifBlank { "https://ne-lottery-draw.web.app (Invite: https://ne-lottery-draw.web.app/?ref=NE8132)" },
                                 color = if (savedApkUrl.isBlank()) Color.Gray else Color.Black.copy(alpha = 0.85f),
                                 fontSize = 12.sp,
                                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
@@ -4969,7 +5138,7 @@ fun ReferralScreen(viewModel: LotteryViewModel = viewModel()) {
                                         )
                                         Spacer(modifier = Modifier.height(8.dp))
                                         Text(
-                                            "Leave blank to restore the default link (https://nelottery.apk).",
+                                            "Leave blank to restore the default link (https://ne-lottery-draw.web.app).",
                                             fontSize = 11.sp,
                                             color = Color(0xFFC2185B),
                                             fontWeight = FontWeight.Medium
@@ -7738,22 +7907,26 @@ fun ShiftsResultsBoard(
     recentDraws: List<com.example.data.DrawResult>,
     currentShift: com.example.ui.DrawShift
 ) {
-    val cal = remember { java.util.Calendar.getInstance() }
+    var selectedDayTab by remember { mutableStateOf(0) } // 0 = Today, 1 = Yesterday (2 Days Record)
     
-    fun findResultForHour(hour24: Int): com.example.data.DrawResult? {
-        val now = System.currentTimeMillis()
-        val twentyFourHoursInMillis = 24 * 60 * 60 * 1000
+    fun findResultForDayAndHour(dayOffset: Int, hour24: Int): com.example.data.DrawResult? {
+        val calTarget = java.util.Calendar.getInstance()
+        calTarget.add(java.util.Calendar.DAY_OF_YEAR, -dayOffset)
+        val targetYear = calTarget.get(java.util.Calendar.YEAR)
+        val targetDay = calTarget.get(java.util.Calendar.DAY_OF_YEAR)
         
+        val calDraw = java.util.Calendar.getInstance()
         return recentDraws.firstOrNull { draw ->
-            cal.timeInMillis = draw.timestamp
-            val isWithin24Hours = (now - draw.timestamp) < twentyFourHoursInMillis
-            isWithin24Hours && cal.get(java.util.Calendar.HOUR_OF_DAY) == hour24
+            calDraw.timeInMillis = draw.timestamp
+            calDraw.get(java.util.Calendar.YEAR) == targetYear &&
+            calDraw.get(java.util.Calendar.DAY_OF_YEAR) == targetDay &&
+            calDraw.get(java.util.Calendar.HOUR_OF_DAY) == hour24
         }
     }
     
-    val morningResult = findResultForHour(9)
-    val dayResult = findResultForHour(15)
-    val eveningResult = findResultForHour(18)
+    val morningResult = findResultForDayAndHour(selectedDayTab, 9)
+    val dayResult = findResultForDayAndHour(selectedDayTab, 15)
+    val eveningResult = findResultForDayAndHour(selectedDayTab, 18)
     
     Card(
         modifier = Modifier
@@ -7776,27 +7949,38 @@ fun ShiftsResultsBoard(
                         tint = Color(0xFFFFD700),
                         modifier = Modifier.size(20.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "TODAY'S SHIFTS RESULTS",
+                        text = if (selectedDayTab == 0) "TODAY'S SHIFTS" else "YESTERDAY'S SHIFTS",
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.sp,
+                        fontSize = 12.sp,
                         color = Color.White,
                         letterSpacing = 0.5.sp
                     )
                 }
-                Surface(
-                    color = Color(0xFFFFD700).copy(alpha = 0.15f),
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, Color(0xFFFFD700))
+                
+                // Day Switcher Tabs (Today / Yesterday 2-Day Record)
+                Row(
+                    modifier = Modifier
+                        .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+                        .padding(2.dp)
                 ) {
-                    Text(
-                        text = "3 ROUNDS DAILY",
-                        color = Color(0xFFFFD700),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
+                    listOf("Today ☀️", "Yesterday 🗓️").forEachIndexed { index, title ->
+                        val isSelected = selectedDayTab == index
+                        Surface(
+                            color = if (isSelected) Color(0xFFFFD700) else Color.Transparent,
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier.clickable { selectedDayTab = index }
+                        ) {
+                            Text(
+                                text = title,
+                                color = if (isSelected) Color.Black else Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
                 }
             }
             
@@ -7806,7 +7990,7 @@ fun ShiftsResultsBoard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val isMorningActive = currentShift == com.example.ui.DrawShift.MORNING
+                val isMorningActive = selectedDayTab == 0 && currentShift == com.example.ui.DrawShift.MORNING
                 ShiftResultItem(
                     modifier = Modifier.weight(1f),
                     title = "1st: Morning 🌅",
@@ -7816,7 +8000,7 @@ fun ShiftsResultsBoard(
                     accentColor = Color(0xFF2E7D32)
                 )
                 
-                val isDayActive = currentShift == com.example.ui.DrawShift.DAY
+                val isDayActive = selectedDayTab == 0 && currentShift == com.example.ui.DrawShift.DAY
                 ShiftResultItem(
                     modifier = Modifier.weight(1f),
                     title = "2nd: Day ☀️",
@@ -7826,7 +8010,7 @@ fun ShiftsResultsBoard(
                     accentColor = Color(0xFFFFA000)
                 )
                 
-                val isEveningActive = currentShift == com.example.ui.DrawShift.EVENING
+                val isEveningActive = selectedDayTab == 0 && currentShift == com.example.ui.DrawShift.EVENING
                 ShiftResultItem(
                     modifier = Modifier.weight(1f),
                     title = "3rd: Evening 🌆",

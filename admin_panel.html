@@ -557,11 +557,10 @@
 
         // Initialize state on page load
         window.addEventListener('DOMContentLoaded', () => {
-            const savedUrl = localStorage.getItem('grand_rose_db_url');
-            if (savedUrl) {
-                document.getElementById('db-url').value = savedUrl;
-                connectToFirebase(savedUrl);
-            }
+            const defaultDbUrl = 'https://ne-lottery-draw-default-rtdb.asia-southeast1.firebasedatabase.app';
+            const savedUrl = localStorage.getItem('grand_rose_db_url') || defaultDbUrl;
+            document.getElementById('db-url').value = savedUrl;
+            connectToFirebase(savedUrl);
         });
 
         function showToast(message, type = 'info') {

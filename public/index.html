@@ -240,9 +240,16 @@
     <div class="toast" id="toast">Referral Code Copied!</div>
 
     <script>
-        // Parse the referral parameter client-side
+        // Parse the referral parameter client-side from query param or URL path
         const urlParams = new URLSearchParams(window.location.search);
         let refCode = urlParams.get('ref') || '';
+        
+        if (!refCode) {
+            const pathMatch = window.location.href.match(/(?:\/ref[=/]|\?ref=|ref=)([a-zA-Z0-9_-]+)/);
+            if (pathMatch) {
+                refCode = pathMatch[1];
+            }
+        }
         
         // Clean refCode if it has spaces
         if (refCode.includes(' ') && !refCode.includes('+')) {
